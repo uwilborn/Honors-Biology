@@ -1,4 +1,4 @@
-# AP Government Fall Mid-term Practice Quiz
+# Honors Biology 
 
 The Practice quiz cycles through a series of questions and returns an explanation of the correct answer. 
 The quiz will end when all the questions are answered OR the time runs out.
