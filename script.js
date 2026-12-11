@@ -1,15 +1,262 @@
-let BANK=[];
-const $=id=>document.getElementById(id);let queue=[],i=0,score=0,missed=[],locked=false;function shuffle(a){a=[...a];for(let j=a.length-1;j>0;j--){let k=Math.floor(Math.random()*(j+1));[a[j],a[k]]=[a[k],a[j]]}return a}function begin(items){queue=shuffle(items);i=0;score=0;missed=[];render()}function start(){let a=BANK.filter(q=>$('unit').value==='All'||q.unit===$('unit').value);begin(shuffle(a).slice(0,$('count').value==='All'?a.length:Number($('count').value)))}function stats(){let done=i+(locked?1:0);$('score').textContent=`Score: ${score}/${done} (${done?Math.round(score/done*100):0}%) • Question ${Math.min(i+1,queue.length)} of ${queue.length}`;$('progress').max=queue.length||1;$('progress').value=done}function render(){locked=false;$('feedback').hidden=true;$('next').hidden=true;$('retry').hidden=true;$('options').replaceChildren();if(i>=queue.length){$('topic').textContent='Session complete';$('question').textContent=`Final score: ${score} of ${queue.length}`;$('retry').hidden=!missed.length;stats();return}let q=queue[i];$('topic').textContent=q.unit+' • '+q.topic;$('question').textContent=q.question;shuffle(q.options).forEach((a,j)=>{let b=document.createElement('button');b.textContent='ABCD'[j]+'. '+a;b.dataset.answer=a;b.onclick=()=>answer(a,b);$('options').append(b)});stats()}function answer(a,b){if(locked)return;locked=true;let q=queue[i],ok=a===q.answer;if(ok)score++;else missed.push(q);for(let x of $('options').children){x.disabled=true;if(x.dataset.answer===q.answer)x.classList.add('correct');else if(x===b)x.classList.add('wrong')}let f=$('feedback');f.replaceChildren();for(let [label,value] of [['Result',ok?'Correct!':'Incorrect'],['Correct answer',q.answer],['Explanation',q.explanation],['Constitutional or supporting reference',q.reference]]){let p=document.createElement('p'),s=document.createElement('strong');s.textContent=label+': ';p.append(s,document.createTextNode(value));f.append(p)}f.hidden=false;$('next').hidden=false;stats()}$('start').onclick=start;$('next').onclick=()=>{i++;render()};$('retry').onclick=()=>begin(missed);
-async function loadBank(){
- try {
-  if(typeof XLSX==='undefined') throw Error('Excel reader could not load.');
-  const response=await fetch('./AP_Gov_Fall_Quiz_Updated.xlsx',{cache:'no-store'});
-  if(!response.ok) throw Error('Spreadsheet not found: '+response.status);
-  const wb=XLSX.read(await response.arrayBuffer(),{type:'array'});
-  const rows=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{defval:''});
-  BANK=rows.map(r=>{const options=['A','B','C','D'].map(k=>String(r['Answer '+k]).trim());const letter=String(r['Correct Answer']).trim().toUpperCase();return {id:r.ID,unit:String(r.Unit).trim(),topic:r.Topic,question:String(r.Question).trim(),options,answer:options['ABCD'.indexOf(letter)],explanation:String(r.Explanation),reference:String(r['Constitutional Reference'])};}).filter(q=>q.question&&q.answer&&q.options.every(Boolean));
-  if(!BANK.length) throw Error('No valid questions found.');
-  $('bankStatus').textContent=BANK.length+' questions • Units 1 & 2';$('start').disabled=false;start();
- } catch(e){$('bankStatus').textContent=e.message;$('question').textContent='Check the spreadsheet filename and internet connection, then reload.';}
+let BANK = [];
+let queue = [];
+let i = 0;
+let score = 0;
+let missed = [];
+let locked = false;
+
+const $ = id => document.getElementById(id);
+
+function shuffle(items) {
+const a = [...items];
+for (let j = a.length - 1; j > 0; j--) {
+const k = Math.floor(Math.random() * (j + 1));
+[a[j], a[k]] = [a[k], a[j]];
 }
+return a;
+}
+
+function begin(items) {
+queue = shuffle(items);
+i = 0;
+score = 0;
+missed = [];
+render();
+}
+
+function start() {
+const topic = $("unit").value;
+const items = BANK.filter(q =>
+topic === "All" || q.topic === topic
+);
+
+const count = $("count").value;
+
+begin(shuffle(items).slice(
+0, count === "All" ? items.length : Number(count)
+));
+}
+
+function stats() {
+const done = i + (locked ? 1 : 0);
+const percent = done
+? Math.round(score / done * 100)
+: 0;
+
+$("score").textContent =
+`Score: ${score}/${done} (${percent}%) • Question ${Math.min(i + 1, queue.length)} of ${queue.length}`;
+
+$("progress").max = queue.length || 1;
+$("progress").value = done;
+}
+
+function render() {
+locked = false;
+
+$("feedback").hidden = true;
+$("next").hidden = true;
+$("retry").hidden = true;
+$("options").replaceChildren();
+
+const image = $("questionImage");
+
+if (image) {
+image.hidden = true;
+image.removeAttribute("src");
+}
+
+if (i >= queue.length) {
+$("topic").textContent = "Session complete";
+
+$("question").textContent =
+`Final score: ${score} of ${queue.length}`;
+
+$("retry").hidden = missed.length === 0;
+
+stats();
+return;
+}
+
+const q = queue[i];
+
+$("topic").textContent = q.topic;
+$("question").textContent = q.question;
+
+if (image && q.image) {
+image.onload = () => {
+image.hidden = false;
+};
+
+image.onerror = () => {
+image.hidden = true;
+};
+
+image.src = q.image;
+}
+
+shuffle(q.options).forEach((a, j) => {
+const b = document.createElement("button");
+
+b.textContent = "ABCD"[j] + ". " + a;
+b.dataset.answer = a;
+b.onclick = () => answer(a, b);
+
+$("options").append(b);
+});
+
+stats();
+}
+
+function answer(a, b) {
+if (locked) return;
+
+locked = true;
+
+const q = queue[i];
+const ok = a === q.answer;
+
+if (ok) {
+score++;
+} else {
+missed.push(q);
+}
+
+for (const x of $("options").children) {
+x.disabled = true;
+
+if (x.dataset.answer === q.answer) {
+x.classList.add("correct");
+} else if (x === b) {
+x.classList.add("wrong");
+}
+}
+
+const f = $("feedback");
+f.replaceChildren();
+
+const details = [
+["Result", ok ? "Correct!" : "Incorrect"],
+["Correct answer", q.answer],
+["Explanation", q.explanation],
+["Key principle", q.principle]
+];
+
+for (const [label, value] of details) {
+if (!value) continue;
+
+const p = document.createElement("p");
+const s = document.createElement("strong");
+
+s.textContent = label + ": ";
+
+p.append(s, document.createTextNode(value));
+f.append(p);
+}
+
+f.hidden = false;
+$("next").hidden = false;
+
+stats();
+}
+
+$("start").onclick = start;
+
+$("next").onclick = () => {
+if (!locked) return;
+i++;
+render();
+};
+
+$("retry").onclick = () => begin(missed);
+
+async function loadBank() {
+try {
+if (typeof XLSX === "undefined") {
+throw Error("Excel reader could not load.");
+}
+
+const response = await fetch(
+"./Honors_Biology_Questions.xlsx",
+{ cache: "no-store" }
+);
+
+if (!response.ok) {
+throw Error(
+"Spreadsheet not found: " + response.status
+);
+}
+
+const wb = XLSX.read(
+await response.arrayBuffer(),
+{ type: "array" }
+);
+
+const rows = XLSX.utils.sheet_to_json(
+wb.Sheets[wb.SheetNames[0]],
+{ defval: "" }
+);
+
+BANK = rows.map(r => {
+const options = ["A", "B", "C", "D"].map(k =>
+String(r[k] || r["Answer " + k] || "").trim()
+);
+
+const raw = String(r["Correct Answer"]).trim();
+const letter = raw.toUpperCase();
+
+const correct = /^[A-D]$/.test(letter)
+? options["ABCD".indexOf(letter)]
+: options.find(a => a === raw);
+
+return {
+id: r.ID,
+topic: String(r.Topic || "General Biology").trim(),
+question: String(r.Question).trim(),
+options,
+answer: correct,
+explanation: String(r.Explanation || ""),
+principle: String(r["Key principle"] || ""),
+image: String(
+r["Suggested diagram filename"] ||
+r["Image"] || ""
+).trim()
+};
+}).filter(q =>
+q.question &&
+q.answer &&
+q.options.every(Boolean)
+);
+
+if (!BANK.length) {
+throw Error("No valid questions found.");
+}
+
+const topics = [...new Set(
+BANK.map(q => q.topic)
+)].sort();
+
+$("unit").replaceChildren();
+
+["All", ...topics].forEach(topic => {
+const option = document.createElement("option");
+option.value = topic;
+option.textContent = topic;
+$("unit").append(option);
+});
+
+$("bankStatus").textContent =
+BANK.length + " questions • Honors Biology";
+
+$("start").disabled = false;
+
+start();
+
+} catch (e) {
+$("bankStatus").textContent = e.message;
+
+$("question").textContent =
+"Check the spreadsheet filename, column headings and internet connection, then reload.";
+}
+}
+
 loadBank();
